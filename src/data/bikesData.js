@@ -244,15 +244,26 @@ export function slugify(value) {
 export function normalizeBike(entry = {}) {
   const price = Number(entry.price ?? entry.priceNumeric ?? 0) || 0
   const colors = (entry.colors?.length ? entry.colors : [{ name: "Default", hex: entry.accent || "#FF5A1F" }]).map(
-    (color) => ({
-      name: color.name || "Paint",
-      hex: color.hex || "#FFFFFF",
-      image: color.image || null,
-      // Per-color uploaded GLB (IndexedDB asset id)
-      modelAssetId: color.modelAssetId || null,
-      modelFileName: color.modelFileName || null,
-      modelFileSize: Number(color.modelFileSize) || 0,
-    }),
+    (color) => {
+      const photos = (Array.isArray(color.photos) ? color.photos : [])
+        .map((photo) => ({
+          id: photo?.id || null,
+          name: photo?.name || "photo.png",
+          size: Number(photo?.size) || 0,
+        }))
+        .filter((photo) => photo.id)
+      return {
+        name: color.name || "Paint",
+        hex: color.hex || "#FFFFFF",
+        image: color.image || null,
+        // Per-color uploaded GLB (IndexedDB asset id)
+        modelAssetId: color.modelAssetId || null,
+        modelFileName: color.modelFileName || null,
+        modelFileSize: Number(color.modelFileSize) || 0,
+        // Ordered 2D cutout frames for a photo turntable (same spin/drag as 3D)
+        photos,
+      }
+    },
   )
   const accessories = (entry.accessories || []).slice(0, 5).map((part) => {
     const name = part.name || part.label || "Part"

@@ -4,8 +4,14 @@ import { AdaptiveDpr, Environment } from "@react-three/drei"
 import * as THREE from "three"
 import gsap from "gsap"
 import { resolveModelUrl } from "../lib/modelAssets.js"
+import PhotoTurntable from "./PhotoTurntable.jsx"
 import ProceduralBike from "./ProceduralBike.jsx"
 import RealBikeModel, { ModelErrorBoundary, preloadModel } from "./RealBikeModel.jsx"
+
+function photosForColor(bike, paint) {
+  const color = bike?.colors?.find((entry) => entry.hex === paint)
+  return color?.photos?.length ? color.photos : null
+}
 
 /**
  * GLB SLOT
@@ -330,6 +336,81 @@ function Scene({ bike, paint, accent, darkPaint, mobile, directionRef, gestureRe
   )
 }
 
+function PhotoStage({ bike, paint, accent, directionRef, gestureRef, lockedRef, onSettled }) {
+  const rootRef = useRef(null)
+  const shown = useRef({ bikeId: bike.id, paint })
+  const settledRef = useRef(onSettled)
+  const [display, setDisplay] = useState({ bike, paint })
+  settledRef.current = onSettled
+  const photos = photosForColor(display.bike, display.paint)
+
+  useEffect(() => {
+    if (bike.id === shown.current.bikeId) {
+      if (paint !== shown.current.paint) {
+        shown.current = { bikeId: bike.id, paint }
+        setDisplay({ bike, paint })
+      }
+      return undefined
+    }
+
+    let cancel = false
+    const dir = directionRef.current || 1
+    const node = rootRef.current
+    const finished = new Promise((resolve) => {
+      if (!node) {
+        resolve()
+        return
+      }
+      gsap.killTweensOf(node)
+      gsap.to(node, {
+        x: `${-42 * dir}vw`,
+        autoAlpha: 0,
+        duration: 0.45,
+        ease: "power3.in",
+        onComplete: resolve,
+      })
+    })
+
+    finished.then(() => {
+      if (cancel) return
+      shown.current = { bikeId: bike.id, paint }
+      setDisplay({ bike, paint })
+    })
+
+    return () => {
+      cancel = true
+      gsap.killTweensOf(node)
+    }
+  }, [bike, paint, directionRef])
+
+  useLayoutEffect(() => {
+    const node = rootRef.current
+    if (!node) return undefined
+    const dir = directionRef.current || 1
+    gsap.killTweensOf(node)
+    gsap.set(node, { x: `${42 * dir}vw`, autoAlpha: 0 })
+    const tl = gsap.timeline()
+    tl.to(node, { x: 0, autoAlpha: 1, duration: 0.65, ease: "back.out(1.1)" })
+    tl.call(() => settledRef.current?.(), null, 0.85)
+    return () => tl.kill()
+  }, [display.bike.id, directionRef])
+
+  if (!photos?.length) return null
+
+  return (
+    <div ref={rootRef} className="photo-stage">
+      <PhotoTurntable
+        photos={photos}
+        spinSpeed={display.bike.spinSpeed}
+        accent={accent}
+        gestureRef={gestureRef}
+        lockedRef={lockedRef}
+        onSettled={null}
+      />
+    </div>
+  )
+}
+
 export default function BikeStage({
   bike,
   paint,
@@ -341,6 +422,25 @@ export default function BikeStage({
   lockedRef,
   onSettled,
 }) {
+  const photos = photosForColor(bike, paint)
+
+  // Per-color 2D cutout sequence takes priority over GLB for that paint.
+  if (photos?.length) {
+    return (
+      <div className="stage-layer stage-layer--photo">
+        <PhotoStage
+          bike={bike}
+          paint={paint}
+          accent={accent}
+          directionRef={directionRef}
+          gestureRef={gestureRef}
+          lockedRef={lockedRef}
+          onSettled={onSettled}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="stage-layer">
       <Canvas

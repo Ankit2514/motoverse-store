@@ -25,7 +25,13 @@ import {
   slugify,
 } from "../data/bikesData.js"
 import { useCatalogue } from "../hooks/useCatalogue.js"
-import { deleteModelAsset, formatBytes, putModelAsset } from "../lib/modelAssets.js"
+import {
+  deleteModelAsset,
+  deleteModelAssets,
+  formatBytes,
+  putImageAssets,
+  putModelAsset,
+} from "../lib/modelAssets.js"
 
 const TABS = [
   { id: "brand", label: "Brand" },
@@ -41,6 +47,8 @@ function kitIdForBike(bike) {
 }
 
 function stageLabel(bike) {
+  const photoFrames = bike.colors?.reduce((sum, color) => sum + (color.photos?.length || 0), 0) || 0
+  if (photoFrames) return `${photoFrames} photo frame${photoFrames > 1 ? "s" : ""}`
   const colorUploads = bike.colors?.filter((color) => color.modelAssetId).length || 0
   if (colorUploads) return `${colorUploads} color GLB${colorUploads > 1 ? "s" : ""}`
   if (bike.modelAssetId) return "Uploaded GLB"
@@ -111,6 +119,114 @@ function GlbDropzone({ label, fileName, fileSize, busy, onUpload, onClear }) {
           pick(event.dataTransfer.files?.[0])
         }}
       />
+    </div>
+  )
+}
+
+function PhotoDropzone({ label, photos = [], busy, onUpload, onRemove, onClear, onMove }) {
+  const inputRef = useRef(null)
+  const [dragOver, setDragOver] = useState(false)
+
+  const pick = (fileList) => {
+    if (!fileList?.length || busy) return
+    onUpload([...fileList])
+  }
+
+  return (
+    <div className={dragOver ? "glb-drop photo-drop is-over" : "glb-drop photo-drop"}>
+      <div className="glb-drop-copy">
+        <span className="glb-drop-icon" aria-hidden="true">
+          <Upload size={16} />
+        </span>
+        <div>
+          <strong>{label}</strong>
+          <p>
+            {photos.length
+              ? `${photos.length} cutout frame${photos.length > 1 ? "s" : ""} · PNG / WebP preferred`
+              : "Drop multiple no-background photos (orbit order)"}
+          </p>
+        </div>
+      </div>
+      <div className="glb-drop-actions">
+        <button type="button" className="admin-btn ghost" disabled={busy} onClick={() => inputRef.current?.click()}>
+          {busy ? "Uploading…" : photos.length ? "Add photos" : "Upload photos"}
+        </button>
+        {photos.length ? (
+          <button type="button" className="icon-btn danger" disabled={busy} onClick={onClear} aria-label="Remove all photos">
+            <Trash2 size={14} />
+          </button>
+        ) : null}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".png,.webp,.jpg,.jpeg,image/png,image/webp,image/jpeg"
+        multiple
+        hidden
+        onChange={(event) => {
+          pick(event.target.files)
+          event.target.value = ""
+        }}
+      />
+      <div
+        className="glb-drop-hit"
+        onDragEnter={(event) => {
+          event.preventDefault()
+          setDragOver(true)
+        }}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setDragOver(false)
+          pick(event.dataTransfer.files)
+        }}
+      />
+      {photos.length ? (
+        <ul className="photo-frame-list">
+          {photos.map((photo, index) => (
+            <li key={photo.id} className="photo-frame-row">
+              <span className="photo-frame-index">{String(index + 1).padStart(2, "0")}</span>
+              <span className="photo-frame-name" title={photo.name}>
+                {photo.name}
+                <small>{formatBytes(photo.size)}</small>
+              </span>
+              <div className="photo-frame-actions">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  disabled={busy || index === 0}
+                  onClick={() => onMove(index, -1)}
+                  aria-label="Move earlier in orbit"
+                >
+                  <ArrowUp size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  disabled={busy || index >= photos.length - 1}
+                  onClick={() => onMove(index, 1)}
+                  aria-label="Move later in orbit"
+                >
+                  <ArrowDown size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn danger"
+                  disabled={busy}
+                  onClick={() => onRemove(index)}
+                  aria-label="Remove photo"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }
@@ -256,6 +372,55 @@ export default function AdminPage() {
     updateColor(index, { modelAssetId: null, modelFileName: null, modelFileSize: 0 })
     if (id) await deleteModelAsset(id)
     flash(`Removed 3D model for ${color.name}.`)
+  }
+
+  const uploadColorPhotos = async (index, files) => {
+    if (!selected) return
+    const color = selected.colors[index]
+    if (!color) return
+    setUploadingKey(`${selected.id}:photos:${index}`)
+    try {
+      const saved = await putImageAssets(files)
+      const photos = [...(color.photos || []), ...saved.map((asset) => ({ id: asset.id, name: asset.name, size: asset.size }))]
+      updateColor(index, { photos })
+      flash(`Added ${saved.length} photo frame${saved.length > 1 ? "s" : ""} to ${color.name}.`)
+    } catch (error) {
+      flash(error.message || "Photo upload failed.")
+    } finally {
+      setUploadingKey(null)
+    }
+  }
+
+  const removeColorPhoto = async (colorIndex, photoIndex) => {
+    if (!selected) return
+    const color = selected.colors[colorIndex]
+    if (!color?.photos?.[photoIndex]) return
+    const removed = color.photos[photoIndex]
+    const photos = color.photos.filter((_, index) => index !== photoIndex)
+    updateColor(colorIndex, { photos })
+    if (removed.id) await deleteModelAsset(removed.id)
+    flash(`Removed frame from ${color.name}.`)
+  }
+
+  const clearColorPhotos = async (index) => {
+    if (!selected) return
+    const color = selected.colors[index]
+    if (!color) return
+    const ids = (color.photos || []).map((photo) => photo.id)
+    updateColor(index, { photos: [] })
+    await deleteModelAssets(ids)
+    flash(`Cleared 2D photos for ${color.name}.`)
+  }
+
+  const moveColorPhoto = (colorIndex, photoIndex, dir) => {
+    if (!selected) return
+    const color = selected.colors[colorIndex]
+    if (!color?.photos?.length) return
+    const next = photoIndex + dir
+    if (next < 0 || next >= color.photos.length) return
+    const photos = [...color.photos]
+    ;[photos[photoIndex], photos[next]] = [photos[next], photos[photoIndex]]
+    updateColor(colorIndex, { photos })
   }
 
   const moveBike = (id, dir) => {
@@ -497,7 +662,9 @@ export default function AdminPage() {
                       <td>
                         <span
                           className={
-                            bike.modelAssetId || bike.colors?.some((color) => color.modelAssetId) || bike.modelPath
+                            bike.modelAssetId ||
+                              bike.colors?.some((color) => color.modelAssetId || color.photos?.length) ||
+                              bike.modelPath
                               ? "kit-pill is-glb"
                               : "kit-pill"
                           }
@@ -788,6 +955,9 @@ export default function AdminPage() {
                         onClick={async () => {
                           const removed = selected.colors[index]
                           if (removed?.modelAssetId) await deleteModelAsset(removed.modelAssetId)
+                          if (removed?.photos?.length) {
+                            await deleteModelAssets(removed.photos.map((photo) => photo.id))
+                          }
                           updateSelected({
                             colors: selected.colors.filter((_, colorIndex) => colorIndex !== index),
                           })
@@ -805,6 +975,19 @@ export default function AdminPage() {
                       onUpload={(file) => uploadColorModel(index, file)}
                       onClear={() => clearColorModel(index)}
                     />
+                    <PhotoDropzone
+                      label={`${color.name} 2D photos`}
+                      photos={color.photos || []}
+                      busy={uploadingKey === `${selected.id}:photos:${index}`}
+                      onUpload={(files) => uploadColorPhotos(index, files)}
+                      onRemove={(photoIndex) => removeColorPhoto(index, photoIndex)}
+                      onClear={() => clearColorPhotos(index)}
+                      onMove={(photoIndex, dir) => moveColorPhoto(index, photoIndex, dir)}
+                    />
+                    <p className="admin-hint">
+                      2D cutouts (no background) for this paint play as a 360° turntable — same drag / auto-spin as
+                      3D. If photos are present they take priority over the GLB for this color.
+                    </p>
                   </article>
                 ))}
               </div>
@@ -822,6 +1005,7 @@ export default function AdminPage() {
                         modelAssetId: null,
                         modelFileName: null,
                         modelFileSize: 0,
+                        photos: [],
                       },
                     ],
                   })

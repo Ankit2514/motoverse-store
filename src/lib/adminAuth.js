@@ -10,8 +10,8 @@ const SESSION_MS = 8 * 60 * 60 * 1000
 const MAX_FAILS = 5
 const LOCK_MS = 60 * 1000
 
-export const ADMIN_USER = import.meta.env.VITE_ADMIN_USERNAME || "admin"
-export const ADMIN_PASS = import.meta.env.VITE_ADMIN_PASSWORD || "motoverse"
+export const ADMIN_USER = import.meta.env.VITE_ADMIN_USERNAME || "Admin"
+export const ADMIN_PASS = import.meta.env.VITE_ADMIN_PASSWORD || "Ankit@2514"
 
 function readFails() {
   try {

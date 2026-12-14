@@ -1,11 +1,14 @@
 /**
- * Client-side GLB storage for Admin uploads.
+ * Client-side media storage for Admin uploads (GLB + cutout photos).
  * Files live in IndexedDB; the catalogue only stores asset ids + file names.
  */
 
 const DB_NAME = "motoverse-models-v1"
 const DB_VERSION = 1
 const STORE = "models"
+
+const IMAGE_EXT = /\.(png|webp|jpe?g)$/i
+const MODEL_EXT = /\.(glb|gltf)$/i
 
 const urlCache = new Map()
 
@@ -61,25 +64,56 @@ export function formatBytes(bytes = 0) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
-export async function putModelAsset(file) {
+async function putAsset(file, { kind, idPrefix, accept, fallbackType, errorMessage }) {
   if (!file) throw new Error("No file selected")
-  const name = file.name || "model.glb"
-  if (!/\.(glb|gltf)$/i.test(name)) {
-    throw new Error("Upload a .glb or .gltf file")
+  const name = file.name || `${kind}.bin`
+  if (!accept.test(name)) {
+    throw new Error(errorMessage)
   }
-  const id = `glb_${crypto.randomUUID()}`
+  const id = `${idPrefix}${crypto.randomUUID()}`
   const record = {
     id,
+    kind,
     name,
     size: file.size || 0,
-    type: file.type || "model/gltf-binary",
+    type: file.type || fallbackType,
     blob: file,
     createdAt: Date.now(),
   }
   await withStore("readwrite", (store) => {
     store.put(record)
   })
-  return { id, name: record.name, size: record.size }
+  return { id, name: record.name, size: record.size, kind }
+}
+
+export async function putModelAsset(file) {
+  return putAsset(file, {
+    kind: "model",
+    idPrefix: "glb_",
+    accept: MODEL_EXT,
+    fallbackType: "model/gltf-binary",
+    errorMessage: "Upload a .glb or .gltf file",
+  })
+}
+
+/** Transparent PNG / WebP preferred for 2D turntable frames. */
+export async function putImageAsset(file) {
+  return putAsset(file, {
+    kind: "image",
+    idPrefix: "img_",
+    accept: IMAGE_EXT,
+    fallbackType: "image/png",
+    errorMessage: "Upload a .png, .webp, or .jpg cutout photo",
+  })
+}
+
+export async function putImageAssets(files) {
+  const list = [...(files || [])].filter(Boolean)
+  const saved = []
+  for (const file of list) {
+    saved.push(await putImageAsset(file))
+  }
+  return saved
 }
 
 export async function getModelAsset(id) {
@@ -107,6 +141,21 @@ export async function resolveModelUrl(assetId) {
   const url = URL.createObjectURL(record.blob)
   urlCache.set(assetId, url)
   return url
+}
+
+export async function resolveModelUrls(assetIds = []) {
+  const urls = []
+  for (const id of assetIds) {
+    const url = await resolveModelUrl(id)
+    if (url) urls.push(url)
+  }
+  return urls
+}
+
+export async function deleteModelAssets(ids = []) {
+  for (const id of ids) {
+    if (id) await deleteModelAsset(id)
+  }
 }
 
 export async function clearAllModelAssets() {
