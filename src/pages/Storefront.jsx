@@ -294,7 +294,6 @@ export default function Storefront() {
     return (
       <main className="store-root empty-store">
         <p>No motorcycles in the catalogue.</p>
-        <a href="/admin">Open Admin</a>
       </main>
     )
   }

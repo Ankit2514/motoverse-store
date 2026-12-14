@@ -6,12 +6,14 @@ import {
   ArrowUp,
   Box,
   Copy,
+  LogOut,
   Plus,
   RotateCcw,
   Save,
   Trash2,
   Upload,
 } from "lucide-react"
+import { logoutAdmin } from "../lib/adminAuth.js"
 import {
   CATEGORIES,
   DEFAULT_MODELS,
@@ -340,6 +342,17 @@ export default function AdminPage() {
         <div className="admin-actions">
           {notice ? <span className="admin-notice">{notice}</span> : null}
           {dirty ? <span className="admin-dirty">Unsaved changes</span> : null}
+          <button
+            type="button"
+            className="admin-btn ghost"
+            onClick={() => {
+              logoutAdmin()
+              window.location.assign("/admin")
+            }}
+          >
+            <LogOut size={15} />
+            Sign out
+          </button>
           <button type="button" className="admin-btn ghost" onClick={resetAll}>
             <RotateCcw size={15} />
             Reset

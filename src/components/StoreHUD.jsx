@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef } from "react"
-import { Link } from "react-router-dom"
 import gsap from "gsap"
 import {
   Check,
@@ -8,7 +7,6 @@ import {
   ChevronRight,
   ChevronUp,
   Gauge,
-  Settings2,
   ShoppingBag,
   Weight,
   Zap,
@@ -56,12 +54,20 @@ export default function StoreHUD({
   return (
     <div className="hud">
       <header className="topbar" data-ui>
-        <div className="brand">
-          <span className="logo-mark" aria-hidden="true" />
-          <p className="wordmark">
-            {store.title}
-            <span>{store.mark}</span>
-          </p>
+        <div className="topbar-row">
+          <div className="brand">
+            <span className="logo-mark" aria-hidden="true" />
+            <p className="wordmark">
+              {store.title}
+              <span>{store.mark}</span>
+            </p>
+          </div>
+          <div className="top-actions">
+            <button type="button" className="cart-btn" onClick={onOpenCart} aria-label="Open garage">
+              <ShoppingBag size={18} />
+              {cartCount > 0 && <span className="badge">{cartCount}</span>}
+            </button>
+          </div>
         </div>
         <nav className="filters" aria-label="Categories">
           {filters.map((item) => (
@@ -76,15 +82,6 @@ export default function StoreHUD({
             </button>
           ))}
         </nav>
-        <div className="top-actions">
-          <Link to="/admin" className="cart-btn admin-link" aria-label="Open admin" data-ui>
-            <Settings2 size={18} />
-          </Link>
-          <button type="button" className="cart-btn" onClick={onOpenCart} aria-label="Open garage">
-            <ShoppingBag size={18} />
-            {cartCount > 0 && <span className="badge">{cartCount}</span>}
-          </button>
-        </div>
       </header>
 
       <button
