@@ -147,14 +147,13 @@ const SPECS = {
 }
 
 function Paint({ color }) {
+  // Standard material — clearcoat Physical was a major GPU cost for the fallback bike.
   return (
-    <meshPhysicalMaterial
+    <meshStandardMaterial
       color={color}
-      metalness={0.55}
-      roughness={0.32}
-      clearcoat={0.8}
-      clearcoatRoughness={0.18}
-      envMapIntensity={1.15}
+      metalness={0.5}
+      roughness={0.34}
+      envMapIntensity={1.05}
     />
   )
 }
@@ -199,23 +198,23 @@ function Strut({ a, b, radius = 0.025, color = "#b7bcc4", roughness = 0.3, metal
 function Wheel({ position, radius, tube, knobby = false }) {
   const spin = useRef(null)
   useFrame((_, delta) => {
-    if (spin.current) spin.current.rotation.z -= delta * 1.35
+    if (spin.current) spin.current.rotation.z -= Math.min(delta, 0.05) * 1.2
   })
 
   return (
     <group position={position}>
       <group ref={spin}>
         <mesh>
-          <torusGeometry args={[radius, tube, 18, 56]} />
+          <torusGeometry args={[radius, tube, 10, 32]} />
           <Rubber />
         </mesh>
         <mesh>
-          <torusGeometry args={[radius - tube * 0.35, tube * 0.45, 12, 40]} />
+          <torusGeometry args={[radius - tube * 0.35, tube * 0.45, 8, 24]} />
           <Rubber color="#1c1c1c" />
         </mesh>
         {knobby &&
-          Array.from({ length: 16 }, (_, i) => {
-            const a = (i / 16) * Math.PI * 2
+          Array.from({ length: 10 }, (_, i) => {
+            const a = (i / 10) * Math.PI * 2
             return (
               <mesh
                 key={i}
@@ -228,17 +227,17 @@ function Wheel({ position, radius, tube, knobby = false }) {
             )
           })}
         <mesh>
-          <torusGeometry args={[radius * 0.74, 0.016, 10, 40]} />
+          <torusGeometry args={[radius * 0.74, 0.016, 8, 24]} />
           <Metal color="#eceff4" roughness={0.16} />
         </mesh>
-        {Array.from({ length: 7 }, (_, i) => (
-          <mesh key={i} rotation={[0, 0, (i * Math.PI) / 7]}>
+        {Array.from({ length: 5 }, (_, i) => (
+          <mesh key={i} rotation={[0, 0, (i * Math.PI) / 5]}>
             <boxGeometry args={[0.011, radius * 1.36, 0.01]} />
             <Metal color="#d7dbe2" roughness={0.22} />
           </mesh>
         ))}
         <mesh position={[0, 0, tube * 0.65]}>
-          <ringGeometry args={[radius * 0.18, radius * 0.46, 32]} />
+          <ringGeometry args={[radius * 0.18, radius * 0.46, 20]} />
           <meshStandardMaterial
             color="#a7aeb8"
             metalness={0.95}
@@ -247,7 +246,7 @@ function Wheel({ position, radius, tube, knobby = false }) {
           />
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.055, 0.055, tube * 2 + 0.12, 16]} />
+          <cylinderGeometry args={[0.055, 0.055, tube * 2 + 0.12, 12]} />
           <Metal color="#8e949e" roughness={0.32} />
         </mesh>
       </group>
@@ -261,7 +260,7 @@ function Pipe({ points, radius, color, roughness = 0.25, metalness = 0.9 }) {
     const curve = new THREE.CatmullRomCurve3(
       signature.split("|").map((row) => new THREE.Vector3(...row.split(",").map(Number))),
     )
-    return new THREE.TubeGeometry(curve, 40, radius, 10, false)
+    return new THREE.TubeGeometry(curve, 24, radius, 8, false)
     // signature is the stable key; points is a fresh array each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, radius])
@@ -318,7 +317,7 @@ function exhaustPaths(kind, engine, rear) {
 function Fender({ center, radius, tube, color, rotation, arc = Math.PI * 0.72, width = 1 }) {
   return (
     <mesh position={center} rotation={[0, 0, rotation]} scale={[1, 1, width]}>
-      <torusGeometry args={[radius + tube + 0.03, 0.016, 8, 28, arc]} />
+      <torusGeometry args={[radius + tube + 0.03, 0.016, 6, 18, arc]} />
       <Paint color={color} />
     </mesh>
   )
@@ -501,11 +500,11 @@ export default function ProceduralBike({
       )}
 
       <mesh position={[spec.tankX, spec.tankY, 0]} rotation={[0, 0, spec.tankTilt]} scale={spec.tankScale}>
-        <sphereGeometry args={[1, 36, 28]} />
+        <sphereGeometry args={[1, 20, 16]} />
         <Paint color={paint} />
       </mesh>
       <mesh position={[spec.seatX, spec.seatY, 0]} scale={spec.seatScale}>
-        <sphereGeometry args={[1, 28, 18]} />
+        <sphereGeometry args={[1, 16, 12]} />
         <meshStandardMaterial color="#1a1614" roughness={0.9} metalness={0.06} />
       </mesh>
 
@@ -605,7 +604,7 @@ export default function ProceduralBike({
       {spec.kit === "sport" && (
         <group>
           <mesh position={[head[0] + 0.32, head[1] - 0.08, 0]} rotation={[0, 0, -0.35]} scale={[0.42, 0.2, 0.2]}>
-            <sphereGeometry args={[1, 28, 20]} />
+            <sphereGeometry args={[1, 16, 12]} />
             <Paint color={paint} />
           </mesh>
           <mesh position={[head[0] + 0.22, head[1] + 0.08, 0]} rotation={[-0.2, 0, -0.5]}>
@@ -613,7 +612,7 @@ export default function ProceduralBike({
             <meshStandardMaterial color="#e7f2f8" transparent opacity={0.22} roughness={0.04} />
           </mesh>
           <mesh position={[spec.seatX - 0.28, spec.seatY + 0.02, 0]} rotation={[0, 0, 0.35]} scale={[0.28, 0.1, 0.16]}>
-            <sphereGeometry args={[1, 20, 16]} />
+            <sphereGeometry args={[1, 14, 10]} />
             <Paint color={paint} />
           </mesh>
           <mesh position={[engine[0], spec.sump - 0.02, 0]}>
@@ -626,7 +625,7 @@ export default function ProceduralBike({
       {spec.kit === "tourer" && (
         <group>
           <mesh position={[head[0] + 0.24, head[1] - 0.02, 0]} scale={[0.28, 0.16, 0.2]}>
-            <sphereGeometry args={[1, 24, 16]} />
+            <sphereGeometry args={[1, 14, 10]} />
             <Paint color={paint} />
           </mesh>
           <mesh position={[head[0] + 0.16, head[1] + 0.2, 0]} rotation={[-0.25, 0, -0.2]}>
@@ -648,7 +647,7 @@ export default function ProceduralBike({
 
       {spec.kit === "electric" && (
         <mesh position={[engine[0], spec.sump - 0.01, 0]} scale={[0.55, 0.08, 0.18]}>
-          <sphereGeometry args={[1, 20, 12]} />
+          <sphereGeometry args={[1, 12, 8]} />
           <Paint color={paint} />
         </mesh>
       )}

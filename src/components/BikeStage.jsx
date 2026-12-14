@@ -1,21 +1,40 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Canvas, useFrame } from "@react-three/fiber"
-import { ContactShadows, Environment } from "@react-three/drei"
+import { Canvas, useFrame, useThree } from "@react-three/fiber"
+import { AdaptiveDpr, Environment } from "@react-three/drei"
 import * as THREE from "three"
 import gsap from "gsap"
 import { resolveModelUrl } from "../lib/modelAssets.js"
 import ProceduralBike from "./ProceduralBike.jsx"
-import RealBikeModel, { ModelErrorBoundary } from "./RealBikeModel.jsx"
+import RealBikeModel, { ModelErrorBoundary, preloadModel } from "./RealBikeModel.jsx"
 
 /**
  * GLB SLOT
  * Drop a model in public/models/, then set modelPath in Admin / bikesData:
- *   modelPath: "/models/sport-bike.glb"
+ *   modelPath: "/models/sport-bike-lod1.glb"
  * <RealBikeModel /> loads it. Name the swatch material Bike_Paint.
  * If the path is empty or the file fails, <ProceduralBike /> is shown.
  */
 
 const DEFAULT_SPIN_SPEED = 0.42
+
+const STOCK_MODELS = [
+  "/models/sport-bike-lod1.glb",
+  "/models/cruiser-bike.glb",
+  "/models/sport-bike.glb",
+  "/models/street-bike.glb",
+]
+
+STOCK_MODELS.forEach((url) => preloadModel(url))
+
+/** Lightweight stand-in while a GLB resolves — avoids mounting full ProceduralBike. */
+function LoadingPlaceholder() {
+  return (
+    <mesh position={[0, 0.55, 0]} rotation={[0, 0.4, 0]}>
+      <boxGeometry args={[1.8, 0.9, 0.55]} />
+      <meshBasicMaterial color="#2a2a2a" transparent opacity={0.35} depthWrite={false} />
+    </mesh>
+  )
+}
 
 function ModelSlot({ bike, paint }) {
   const color = bike.colors?.find((entry) => entry.hex === paint)
@@ -27,6 +46,7 @@ function ModelSlot({ bike, paint }) {
   useEffect(() => {
     let live = true
     setReady(false)
+    setModelUrl(null)
     ;(async () => {
       try {
         if (assetId) {
@@ -46,38 +66,44 @@ function ModelSlot({ bike, paint }) {
     return () => {
       live = false
     }
-  }, [assetId, bike.modelPath, paint])
+    // paint only matters via assetId (per-color uploads). Do not remount on tint-only swaps.
+  }, [assetId, bike.modelPath])
 
   const procedural = <ProceduralBike paint={paint} accent={bike.accent} profile={bike.profile} />
-  if (!ready) return procedural
+  if (!ready) return <LoadingPlaceholder />
   if (!modelUrl) return procedural
   return (
     <ModelErrorBoundary resetKey={modelUrl} fallback={procedural}>
-      <Suspense fallback={procedural}>
+      <Suspense fallback={<LoadingPlaceholder />}>
         <RealBikeModel bike={bike} paint={paint} modelUrl={modelUrl} skipTint={skipTint} />
       </Suspense>
     </ModelErrorBoundary>
   )
 }
 
-function CameraRig() {
-  const look = useRef(new THREE.Vector3())
+function CameraRig({ mobile }) {
+  const look = useRef(new THREE.Vector3(0, mobile ? 0.55 : 0.62, 0))
+  const baseFov = mobile ? 38 : 28
+  const base = useMemo(
+    () =>
+      mobile
+        ? { x: 0.04, y: 1.05, z: 7.4, ly: 0.55 }
+        : { x: 0.35, y: 0.95, z: 3.55, ly: 0.62 },
+    [mobile],
+  )
+
   useFrame((state) => {
     const camera = state.camera
-    const narrow = state.size.width < 768
-    const base = narrow
-      ? { x: 0.04, y: 1.05, z: 7.4, ly: 0.55, fov: 38 }
-      : { x: 0.35, y: 0.95, z: 3.55, ly: 0.62, fov: 28 }
-    const px = state.pointer.x * (narrow ? 0.1 : 0.28)
-    const py = state.pointer.y * (narrow ? 0.04 : 0.1)
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, base.x + px, 0.055)
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, base.y + py, 0.055)
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, base.z, 0.055)
-    if (camera.fov !== base.fov) {
-      camera.fov = base.fov
+    const px = state.pointer.x * (mobile ? 0.08 : 0.22)
+    const py = state.pointer.y * (mobile ? 0.03 : 0.08)
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, base.x + px, 0.05)
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, base.y + py, 0.05)
+    camera.position.z = THREE.MathUtils.lerp(camera.position.z, base.z, 0.05)
+    if (Math.abs(camera.fov - baseFov) > 0.05) {
+      camera.fov = baseFov
       camera.updateProjectionMatrix()
     }
-    look.current.set(0, base.ly, 0)
+    look.current.y = base.ly
     camera.lookAt(look.current)
   })
   return null
@@ -108,17 +134,40 @@ function AccentWash({ color }) {
 
   return (
     <>
-      <directionalLight ref={light} position={[-3.4, 2.6, 4.4]} intensity={1.7} />
+      <directionalLight ref={light} position={[-3.4, 2.6, 4.4]} intensity={1.55} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
-        <ringGeometry args={[1.35, 1.4, 80]} />
-        <meshBasicMaterial ref={disc} transparent opacity={0.55} toneMapped={false} />
+        <ringGeometry args={[1.35, 1.4, 48]} />
+        <meshBasicMaterial ref={disc} transparent opacity={0.5} toneMapped={false} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
-        <circleGeometry args={[1.35, 64]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.1} />
+      {/* Soft ground contact — static disc avoids per-frame ContactShadows blur passes. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]} scale={[1.15, 1, 0.72]}>
+        <circleGeometry args={[1.55, 40]} />
+        <meshBasicMaterial color="#000000" transparent opacity={0.32} depthWrite={false} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
+        <circleGeometry args={[1.2, 32]} />
+        <meshBasicMaterial color="#000000" transparent opacity={0.12} depthWrite={false} />
       </mesh>
     </>
   )
+}
+
+function VisibilityGate() {
+  const invalidate = useThree((state) => state.invalidate)
+  const setFrameloop = useThree((state) => state.set)
+
+  useEffect(() => {
+    const sync = () => {
+      const visible = document.visibilityState === "visible"
+      setFrameloop({ frameloop: visible ? "always" : "never" })
+      if (visible) invalidate()
+    }
+    sync()
+    document.addEventListener("visibilitychange", sync)
+    return () => document.removeEventListener("visibilitychange", sync)
+  }, [invalidate, setFrameloop])
+
+  return null
 }
 
 function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRef, onSettled }) {
@@ -135,7 +184,8 @@ function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRe
     const spin = spinRef.current
     if (!spin || lockedRef.current || drag.current) return
     const speed = Number(display.bike.spinSpeed)
-    spin.rotation.y += delta * (Number.isFinite(speed) ? speed : DEFAULT_SPIN_SPEED)
+    const capped = Math.min(delta, 0.05)
+    spin.rotation.y += capped * (Number.isFinite(speed) ? speed : DEFAULT_SPIN_SPEED)
   })
 
   useEffect(() => {
@@ -161,8 +211,8 @@ function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRe
       gsap.killTweensOf(rig.rotation)
       const tl = gsap.timeline({ onComplete: resolve })
       exitTween.current = tl
-      tl.to(rig.rotation, { y: -0.8 * dir, z: 0.32 * dir, duration: 0.68, ease: "power3.in" }, 0)
-      tl.to(rig.position, { x: -6.4 * dir, duration: 0.68, ease: "power3.in" }, 0)
+      tl.to(rig.rotation, { y: -0.8 * dir, z: 0.32 * dir, duration: 0.55, ease: "power3.in" }, 0)
+      tl.to(rig.position, { x: -6.4 * dir, duration: 0.55, ease: "power3.in" }, 0)
     })
 
     finished.then(() => {
@@ -188,9 +238,9 @@ function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRe
     gsap.set(rig.rotation, { x: 0, y: 0.75 * dir, z: -0.26 * dir })
 
     const tl = gsap.timeline()
-    tl.to(rig.position, { x: 0, duration: 0.85, ease: "back.out(1.2)" }, 0)
-    tl.to(rig.rotation, { x: 0, y: 0, z: 0, duration: 0.85, ease: "back.out(1.2)" }, 0)
-    tl.call(() => settledRef.current?.(), null, 1.15)
+    tl.to(rig.position, { x: 0, duration: 0.72, ease: "back.out(1.15)" }, 0)
+    tl.to(rig.rotation, { x: 0, y: 0, z: 0, duration: 0.72, ease: "back.out(1.15)" }, 0)
+    tl.call(() => settledRef.current?.(), null, 0.95)
 
     return () => tl.kill()
   }, [display.bike.id, directionRef])
@@ -226,17 +276,23 @@ function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRe
 
   return (
     <>
-      <CameraRig />
-      <hemisphereLight args={["#fff6ec", "#1a1c24", 0.55]} />
-      <ambientLight intensity={0.18} />
-      <directionalLight position={[4.8, 6.4, 3.2]} intensity={2.35} />
-      <directionalLight position={[-1.5, 2.4, -4.5]} intensity={1.25} />
+      <VisibilityGate />
+      <AdaptiveDpr pixelated />
+      <CameraRig mobile={mobile} />
+      <hemisphereLight args={["#fff6ec", "#1a1c24", mobile ? 0.7 : 0.55]} />
+      <ambientLight intensity={mobile ? 0.28 : 0.18} />
+      <directionalLight position={[4.8, 6.4, 3.2]} intensity={mobile ? 2.6 : 2.2} />
+      <directionalLight position={[-1.5, 2.4, -4.5]} intensity={mobile ? 1.45 : 1.15} />
       <AccentWash color={accent} />
-      <ModelErrorBoundary fallback={null} resetKey="env">
-        <Suspense fallback={null}>
-          <Environment preset="city" environmentIntensity={0.85} />
-        </Suspense>
-      </ModelErrorBoundary>
+
+      {/* HDR env is costly on phones — lights-only path keeps the stage smooth. */}
+      {!mobile ? (
+        <ModelErrorBoundary fallback={null} resetKey="env">
+          <Suspense fallback={null}>
+            <Environment preset="city" environmentIntensity={0.72} />
+          </Suspense>
+        </ModelErrorBoundary>
+      ) : null}
 
       <group ref={rigRef}>
         <group ref={spinRef}>
@@ -254,15 +310,6 @@ function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRe
         </group>
       </group>
 
-      <ContactShadows
-        position={[0, 0, 0]}
-        opacity={0.38}
-        scale={14}
-        blur={2.8}
-        far={5}
-        resolution={mobile ? 256 : 512}
-        color="#000000"
-      />
     </>
   )
 }
@@ -280,19 +327,26 @@ export default function BikeStage({
   return (
     <div className="stage-layer">
       <Canvas
-        gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
-        dpr={mobile ? [1, 1.5] : [1, 1.75]}
+        gl={{
+          alpha: true,
+          antialias: !mobile,
+          powerPreference: "high-performance",
+          stencil: false,
+          depth: true,
+        }}
+        dpr={mobile ? 1 : [1, 1.5]}
         camera={{
           position: mobile ? [0.04, 1.05, 7.4] : [0.35, 0.95, 3.55],
           fov: mobile ? 38 : 28,
           near: 0.1,
-          far: 50,
+          far: 40,
         }}
         onCreated={({ gl }) => {
           gl.setClearColor(0x000000, 0)
           gl.setClearAlpha(0)
           gl.toneMapping = THREE.ACESFilmicToneMapping
-          gl.toneMappingExposure = 1.08
+          gl.toneMappingExposure = 1.05
+          gl.shadowMap.enabled = false
         }}
       >
         <Scene

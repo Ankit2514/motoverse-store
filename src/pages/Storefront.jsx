@@ -17,13 +17,8 @@ function useMobile() {
   useEffect(() => {
     const media = window.matchMedia(query)
     const onChange = () => setMobile(media.matches)
-    onChange()
     media.addEventListener("change", onChange)
-    window.addEventListener("resize", onChange)
-    return () => {
-      media.removeEventListener("change", onChange)
-      window.removeEventListener("resize", onChange)
-    }
+    return () => media.removeEventListener("change", onChange)
   }, [])
 
   return mobile
@@ -149,7 +144,7 @@ export default function Storefront() {
       "--accent-color": paint.hex,
       "--text-color": bike.theme.text,
       "--card-bg": bike.card,
-      duration: 0.45,
+      duration: 0.35,
       ease: "power2.out",
       overwrite: "auto",
     })

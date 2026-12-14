@@ -1,4 +1,4 @@
-import { Component, useLayoutEffect, useMemo } from "react"
+import { Component, useEffect, useLayoutEffect, useMemo } from "react"
 import { useGLTF } from "@react-three/drei"
 import { useThree } from "@react-three/fiber"
 import { KTX2Loader } from "three-stdlib"
@@ -27,33 +27,50 @@ function getKtx2Loader(gl) {
   return sharedKtx2
 }
 
+export function extendGltfLoader(gl) {
+  return (loader) => {
+    loader.setKTX2Loader(getKtx2Loader(gl))
+  }
+}
+
+export function preloadModel(url) {
+  if (!url) return
+  try {
+    useGLTF.preload(url, true)
+  } catch {
+    /* preload is best-effort */
+  }
+}
+
 function fitMotorcycle(object) {
   object.position.set(0, 0, 0)
   object.rotation.set(0, 0, 0)
   object.scale.set(1, 1, 1)
   object.updateMatrixWorld(true)
 
+  const box = new THREE.Box3()
+  const size = new THREE.Vector3()
+  const center = new THREE.Vector3()
+
   const measure = () => {
-    const box = new THREE.Box3().setFromObject(object)
-    return {
-      box,
-      size: box.getSize(new THREE.Vector3()),
-      center: box.getCenter(new THREE.Vector3()),
-    }
+    box.setFromObject(object)
+    box.getSize(size)
+    box.getCenter(center)
+    return { size, center, box }
   }
 
-  let { size } = measure()
-  if (size.z > size.x) object.rotation.y = Math.PI / 2
+  let measured = measure()
+  if (measured.size.z > measured.size.x) object.rotation.y = Math.PI / 2
   object.updateMatrixWorld(true)
-  ;({ size } = measure())
-  const maxDim = Math.max(size.x, size.y, size.z) || 1
+  measured = measure()
+  const maxDim = Math.max(measured.size.x, measured.size.y, measured.size.z) || 1
   object.scale.setScalar(3.2 / maxDim)
   object.updateMatrixWorld(true)
-  const centered = measure()
-  object.position.sub(centered.center)
+  measured = measure()
+  object.position.sub(measured.center)
   object.updateMatrixWorld(true)
-  const grounded = measure()
-  object.position.y -= grounded.box.min.y
+  measured = measure()
+  object.position.y -= measured.box.min.y
 }
 
 function materialLooksPaintable(node, material) {
@@ -128,15 +145,27 @@ function tintPaint(object, paint) {
 
 function GlbModel({ bike, paint, modelUrl, skipTint = false }) {
   const gl = useThree((state) => state.gl)
-  const extendLoader = useMemo(
-    () => (loader) => {
-      loader.setKTX2Loader(getKtx2Loader(gl))
-    },
-    [gl],
-  )
+  const extendLoader = useMemo(() => extendGltfLoader(gl), [gl])
   const { scene } = useGLTF(modelUrl, true, true, extendLoader)
+  // Deep clone the graph; geometry/textures stay shared with the useGLTF cache.
   const clone = useMemo(() => scene.clone(true), [scene])
 
+  useEffect(
+    () => () => {
+      // Only dispose paint clones we created — never the shared GLTF resources.
+      clone.traverse((node) => {
+        if (!node.isMesh || !node.material) return
+        const materials = Array.isArray(node.material) ? node.material : [node.material]
+        materials.forEach((material) => {
+          const paintMat = material?.userData?.paintMat
+          if (paintMat && paintMat !== material) paintMat.dispose?.()
+        })
+      })
+    },
+    [clone],
+  )
+
+  // Expensive fit + material prep only when the clone or stage transform changes — not on paint.
   useLayoutEffect(() => {
     fitMotorcycle(clone)
     clone.scale.multiplyScalar(bike.modelScale ?? 1)
@@ -145,20 +174,26 @@ function GlbModel({ bike, paint, modelUrl, skipTint = false }) {
     clone.position.y += nudge
     clone.traverse((node) => {
       if (!node.isMesh) return
-      node.castShadow = true
-      node.receiveShadow = true
+      // Canvas uses ContactShadows, not a shadow map — skip cast/receive work.
+      node.castShadow = false
+      node.receiveShadow = false
       if (node.material) {
         const materials = Array.isArray(node.material) ? node.material : [node.material]
         materials.forEach((material) => {
           if (!material) return
-          material.envMapIntensity = material.envMapIntensity ?? 1.1
+          material.envMapIntensity = material.envMapIntensity ?? 1.05
         })
       }
     })
-    if (!skipTint) tintPaint(clone, paint)
-  }, [clone, bike.modelScale, bike.modelRotationY, bike.modelOffsetY, paint, skipTint])
+  }, [clone, bike.modelScale, bike.modelRotationY, bike.modelOffsetY])
 
-  return <primitive object={clone} dispose={null} />
+  // Paint swaps only recolor — never re-fit the mesh.
+  useLayoutEffect(() => {
+    if (skipTint) return
+    tintPaint(clone, paint)
+  }, [clone, paint, skipTint])
+
+  return <primitive object={clone} />
 }
 
 export class ModelErrorBoundary extends Component {

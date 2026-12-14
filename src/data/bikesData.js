@@ -32,18 +32,19 @@ export const DEFAULT_IMAGES = {
   "alpine-800": "/bikes/alpine.jpg",
 }
 
-/** Real GLB kits in public/models (CC0). */
+/** Real GLB kits in public/models (CC0). Prefer LOD1 for the shared sport shell. */
 export const DEFAULT_MODELS = {
-  adventure: "/models/sport-bike.glb",
-  sport: "/models/sport-bike.glb",
+  adventure: "/models/sport-bike-lod1.glb",
+  sport: "/models/sport-bike-lod1.glb",
   cruiser: "/models/cruiser-bike.glb",
-  electric: "/models/sport-bike.glb",
-  tourer: "/models/street-bike.glb",
+  electric: "/models/sport-bike-lod1.glb",
+  tourer: "/models/sport-bike-lod1.glb",
 }
 
 /** Presets shown in Admin → 360° stage. */
 export const MODEL_KITS = [
-  { id: "sport", label: "Sport fairing GLB", path: "/models/sport-bike.glb" },
+  { id: "sport", label: "Sport fairing GLB (LOD)", path: "/models/sport-bike-lod1.glb" },
+  { id: "sport-hq", label: "Sport fairing GLB (HQ)", path: "/models/sport-bike.glb" },
   { id: "cruiser", label: "Cruiser GLB", path: "/models/cruiser-bike.glb" },
   { id: "street", label: "Street / tourer GLB", path: "/models/street-bike.glb" },
   { id: "custom", label: "Custom path…", path: "__custom__" },
@@ -68,7 +69,7 @@ const RAW = [
     accent: "#FF5A1F",
     text: "#F5F2EB",
     image: "/bikes/terra.jpg",
-    modelPath: "/models/sport-bike.glb",
+    modelPath: "/models/sport-bike-lod1.glb",
     modelScale: 1,
     modelRotationY: 0,
     modelOffsetY: -0.65,
@@ -102,7 +103,7 @@ const RAW = [
     accent: "#E11D48",
     text: "#F8FAFC",
     image: "/bikes/vortex.jpg",
-    modelPath: "/models/sport-bike.glb",
+    modelPath: "/models/sport-bike-lod1.glb",
     modelScale: 1,
     modelRotationY: 0,
     modelOffsetY: -0.65,
@@ -170,7 +171,7 @@ const RAW = [
     accent: "#06B6D4",
     text: "#ECFEFF",
     image: "/bikes/volt.jpg",
-    modelPath: "/models/sport-bike.glb",
+    modelPath: "/models/sport-bike-lod1.glb",
     modelScale: 1,
     modelRotationY: 0,
     modelOffsetY: -0.65,
@@ -204,7 +205,7 @@ const RAW = [
     accent: "#10B981",
     text: "#ECFDF5",
     image: "/bikes/alpine.jpg",
-    modelPath: "/models/street-bike.glb",
+    modelPath: "/models/sport-bike-lod1.glb",
     modelScale: 1,
     modelRotationY: 0,
     modelOffsetY: -0.65,
@@ -348,7 +349,7 @@ export function createBlankBike() {
     text: "#F5F2EB",
     image: "/bikes/vortex.jpg",
     procedural: false,
-    modelPath: "/models/sport-bike.glb",
+    modelPath: "/models/sport-bike-lod1.glb",
     modelScale: 1.15,
     spinSpeed: 0.42,
     colors: [

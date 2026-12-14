@@ -78,16 +78,19 @@ button {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: min(82vw, 980px);
-  height: min(82vw, 980px);
+  width: min(92vw, 1100px);
+  height: min(92vw, 1100px);
   transform: translate(-50%, -54%);
+  /* Soft falloff via gradient stops — avoid CSS filter:blur (composites the full layer). */
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--accent-color) 48%, transparent) 0%,
-    color-mix(in srgb, var(--accent-color) 16%, transparent) 36%,
-    transparent 70%
+    color-mix(in srgb, var(--accent-color) 42%, transparent) 0%,
+    color-mix(in srgb, var(--accent-color) 18%, transparent) 32%,
+    color-mix(in srgb, var(--accent-color) 6%, transparent) 52%,
+    transparent 72%
   );
-  filter: blur(8px);
+  will-change: auto;
+  contain: strict;
 }
 
 .vignette {
@@ -102,11 +105,28 @@ button {
 
 .grain {
   position: absolute;
-  inset: -20%;
-  opacity: 0.045;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  background-size: 180px 180px;
+  inset: 0;
+  opacity: 0.035;
+  pointer-events: none;
+  /* Static tiled grain — no SVG feTurbulence (expensive to paint each frame). */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128'><rect width='128' height='128' fill='%23000'/><circle cx='12' cy='20' r='1' fill='%23fff' opacity='.55'/><circle cx='48' cy='8' r='1' fill='%23fff' opacity='.4'/><circle cx='90' cy='36' r='1' fill='%23fff' opacity='.5'/><circle cx='30' cy='70' r='1' fill='%23fff' opacity='.45'/><circle cx='76' cy='88' r='1' fill='%23fff' opacity='.5'/><circle cx='110' cy='60' r='1' fill='%23fff' opacity='.4'/><circle cx='18' cy='110' r='1' fill='%23fff' opacity='.45'/><circle cx='58' cy='48' r='1' fill='%23fff' opacity='.35'/><circle cx='100' cy='110' r='1' fill='%23fff' opacity='.5'/><circle cx='40' cy='100' r='1' fill='%23fff' opacity='.4'/></svg>");
+  background-size: 128px 128px;
+  mix-blend-mode: soft-light;
+  contain: strict;
+}
+
+@media (max-width: 767px), (prefers-reduced-motion: reduce) {
+  .grain {
+    display: none;
+  }
+
+  .filter,
+  .arrow,
+  .drawer-panel,
+  .modal-card,
+  .acc-label {
+    backdrop-filter: none;
+  }
 }
 
 .mega-mask {
@@ -336,7 +356,7 @@ button {
   border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-color) 35%, transparent);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(8px);
 }
 
 .badge {
@@ -366,7 +386,7 @@ button {
   border: 1px solid color-mix(in srgb, var(--text-color) 20%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-color) 28%, transparent);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(8px);
   transition: transform 0.25s ease, border-color 0.25s ease;
 }
 
@@ -685,7 +705,7 @@ button {
   height: 100%;
   border-left: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
   background: color-mix(in srgb, var(--bg-color) 88%, #000);
-  backdrop-filter: blur(22px);
+  backdrop-filter: blur(12px);
   transform: translateX(104%);
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -859,7 +879,7 @@ button {
   text-transform: uppercase;
   white-space: nowrap;
   opacity: 0;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(4px);
 }
 
 .part-label small {
@@ -911,7 +931,7 @@ button {
   border-radius: 1.25rem;
   background: color-mix(in srgb, var(--bg-color) 88%, #000);
   color: var(--text-color);
-  backdrop-filter: blur(22px);
+  backdrop-filter: blur(12px);
   transform: translateY(16px) scale(0.98);
   opacity: 0;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
@@ -1113,6 +1133,17 @@ body.admin-mode {
   background:
     radial-gradient(circle at top right, color-mix(in srgb, var(--accent-color) 18%, transparent), transparent 42%),
     #0e1014;
+}
+
+.admin-boot {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: #f5f2eb;
+  background: #0e1014;
+  font-family: var(--font-sans);
+  letter-spacing: 0.04em;
 }
 
 .admin-root {
