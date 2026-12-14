@@ -68,7 +68,8 @@ export async function loginAdmin(username, password) {
   const user = String(username || "").trim()
   const pass = String(password || "")
 
-  const valid = user === ADMIN_USER && pass === ADMIN_PASS
+  // Username is case-insensitive; password must match exactly.
+  const valid = user.toLowerCase() === String(ADMIN_USER).toLowerCase() && pass === ADMIN_PASS
   if (!valid) {
     const fails = readFails()
     const count = fails.count + 1
