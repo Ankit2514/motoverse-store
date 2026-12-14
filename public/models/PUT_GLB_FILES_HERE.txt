@@ -1,0 +1,14 @@
+Real motorcycle GLBs for the Motoverse stage.
+
+Included (CC0):
+  sport-bike.glb     — full-fairing sport motorcycle (adventure/sport/electric)
+  cruiser-bike.glb   — long V-twin cruiser (Nox / cruiser profile)
+  street-bike.glb    — sport kit used for tourer framing
+
+Add your own:
+  1. Drop a .glb here (example: mt-15.glb)
+  2. In Admin → Bike editor → modelPath, set:
+       /models/mt-15.glb
+  3. Optional: name the recolor material "Bike_Paint"
+
+Leave modelPath blank ("") in Admin only if you want the procedural fallback.
