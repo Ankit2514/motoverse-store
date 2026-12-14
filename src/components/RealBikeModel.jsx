@@ -3,6 +3,7 @@ import { useGLTF } from "@react-three/drei"
 import { useThree } from "@react-three/fiber"
 import { KTX2Loader } from "three-stdlib"
 import * as THREE from "three"
+import { isDarkPaint, resolveStagePaint } from "../lib/colorContrast.js"
 
 /**
  * GLB SLOT
@@ -128,6 +129,9 @@ function tintPaint(object, paint) {
         return best ? [best] : []
       })()
 
+  const stagePaint = resolveStagePaint(paint)
+  const dark = isDarkPaint(paint)
+
   targets.forEach(({ node, material, index }) => {
     let paintMat = material.userData.paintMat
     if (!paintMat) {
@@ -138,7 +142,11 @@ function tintPaint(object, paint) {
       if (Array.isArray(node.material)) node.material[index] = paintMat
       else node.material = paintMat
     }
-    paintMat.color.set(paint)
+    paintMat.color.set(stagePaint)
+    // Dark bodywork needs clearer specular response so edges read on dark themes.
+    if ("roughness" in paintMat) paintMat.roughness = dark ? Math.min(paintMat.roughness ?? 0.45, 0.38) : paintMat.roughness
+    if ("metalness" in paintMat) paintMat.metalness = dark ? Math.max(paintMat.metalness ?? 0.4, 0.55) : paintMat.metalness
+    if ("envMapIntensity" in paintMat) paintMat.envMapIntensity = dark ? 1.35 : paintMat.envMapIntensity ?? 1.05
     paintMat.needsUpdate = true
   })
 }

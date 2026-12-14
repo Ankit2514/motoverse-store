@@ -162,7 +162,12 @@ button {
   letter-spacing: -0.025em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--text-color) 90%, transparent);
+  color: color-mix(in srgb, var(--text-color) 88%, transparent);
+  /* Soft edge so dark bikes stay readable over the giant codename. */
+  text-shadow:
+    0 0 48px color-mix(in srgb, var(--bg-color) 70%, transparent),
+    0 2px 24px color-mix(in srgb, var(--bg-color) 55%, transparent);
+  opacity: 0.88;
 }
 
 .photo-feed {

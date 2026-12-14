@@ -170,7 +170,15 @@ function VisibilityGate() {
   return null
 }
 
-function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRef, onSettled }) {
+function ExposureRig({ darkPaint }) {
+  const gl = useThree((state) => state.gl)
+  useEffect(() => {
+    gl.toneMappingExposure = darkPaint ? 1.18 : 1.05
+  }, [gl, darkPaint])
+  return null
+}
+
+function Scene({ bike, paint, accent, darkPaint, mobile, directionRef, gestureRef, lockedRef, onSettled }) {
   const rigRef = useRef(null)
   const spinRef = useRef(null)
   const exitTween = useRef(null)
@@ -274,22 +282,30 @@ function Scene({ bike, paint, accent, mobile, directionRef, gestureRef, lockedRe
     }, 140)
   }
 
+  // Near-black paint needs stronger key/rim so the silhouette separates from the theme bg.
+  const keyBoost = darkPaint ? 1.35 : 1
+  const fillBoost = darkPaint ? 1.45 : 1
+  const hemiBoost = darkPaint ? 1.25 : 1
+  const envBoost = darkPaint ? 1.05 : 0.72
+
   return (
     <>
       <VisibilityGate />
+      <ExposureRig darkPaint={darkPaint} />
       <AdaptiveDpr pixelated />
       <CameraRig mobile={mobile} />
-      <hemisphereLight args={["#fff6ec", "#1a1c24", mobile ? 0.7 : 0.55]} />
-      <ambientLight intensity={mobile ? 0.28 : 0.18} />
-      <directionalLight position={[4.8, 6.4, 3.2]} intensity={mobile ? 2.6 : 2.2} />
-      <directionalLight position={[-1.5, 2.4, -4.5]} intensity={mobile ? 1.45 : 1.15} />
+      <hemisphereLight args={["#fff6ec", darkPaint ? "#3a3d48" : "#1a1c24", (mobile ? 0.7 : 0.55) * hemiBoost]} />
+      <ambientLight intensity={(mobile ? 0.28 : 0.18) * fillBoost} />
+      <directionalLight position={[4.8, 6.4, 3.2]} intensity={(mobile ? 2.6 : 2.2) * keyBoost} />
+      <directionalLight position={[-1.5, 2.4, -4.5]} intensity={(mobile ? 1.45 : 1.15) * keyBoost} />
+      {darkPaint ? <directionalLight position={[0.2, 3.2, -2.8]} intensity={1.35} color="#d7e0ff" /> : null}
       <AccentWash color={accent} />
 
       {/* HDR env is costly on phones — lights-only path keeps the stage smooth. */}
       {!mobile ? (
         <ModelErrorBoundary fallback={null} resetKey="env">
           <Suspense fallback={null}>
-            <Environment preset="city" environmentIntensity={0.72} />
+            <Environment preset="city" environmentIntensity={envBoost} />
           </Suspense>
         </ModelErrorBoundary>
       ) : null}
@@ -318,6 +334,7 @@ export default function BikeStage({
   bike,
   paint,
   accent,
+  darkPaint = false,
   mobile,
   directionRef,
   gestureRef,
@@ -353,6 +370,7 @@ export default function BikeStage({
           bike={bike}
           paint={paint}
           accent={accent}
+          darkPaint={darkPaint}
           mobile={mobile}
           directionRef={directionRef}
           gestureRef={gestureRef}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import gsap from "gsap"
 import { Observer } from "gsap/Observer"
 import { FILTERS } from "../data/bikesData.js"
+import { isDarkPaint, resolveFeedAccent, resolveFeedBg } from "../lib/colorContrast.js"
 import { useCatalogue } from "../hooks/useCatalogue.js"
 import BikeStage from "../components/BikeStage.jsx"
 import StoreHUD from "../components/StoreHUD.jsx"
@@ -138,10 +139,12 @@ export default function Storefront() {
   useEffect(() => {
     if (!bike || !paint) return
     document.title = `${bike.name} — ${store.title} ${store.mark}`
-    // Feed theme: bike palette for bg/text, live paint for accent wash.
+    // Feed theme: keep UI accent readable on near-black paints; lift bg if paint blends in.
+    const accent = resolveFeedAccent(paint.hex, bike.theme.accent)
+    const bg = resolveFeedBg(paint.hex, bike.theme.bg)
     gsap.to(document.documentElement, {
-      "--bg-color": bike.theme.bg,
-      "--accent-color": paint.hex,
+      "--bg-color": bg,
+      "--accent-color": accent,
       "--text-color": bike.theme.text,
       "--card-bg": bike.card,
       duration: 0.35,
@@ -305,7 +308,8 @@ export default function Storefront() {
       <BikeStage
         bike={bike}
         paint={paint.hex}
-        accent={paint.hex}
+        accent={resolveFeedAccent(paint.hex, bike.theme.accent)}
+        darkPaint={isDarkPaint(paint.hex)}
         mobile={mobile}
         directionRef={directionRef}
         gestureRef={gestureRef}

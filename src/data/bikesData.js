@@ -99,7 +99,7 @@ const RAW = [
     weight: "169 kg",
     pace: "262 km/h",
     paceLabel: "Top Speed",
-    bg: "#0F1117",
+    bg: "#141821",
     accent: "#E11D48",
     text: "#F8FAFC",
     image: "/bikes/vortex.jpg",
@@ -110,7 +110,7 @@ const RAW = [
     colors: [
       { name: "Signal", hex: "#E11D48" },
       { name: "Mono", hex: "#F4F4F5" },
-      { name: "Carbon", hex: "#18181B" },
+      { name: "Carbon", hex: "#1F2228" },
     ],
     accessories: [
       { kind: "wing", name: "Aero Wing", price: 22000 },
@@ -133,7 +133,7 @@ const RAW = [
     weight: "168 kg",
     pace: "140 km/h",
     paceLabel: "Top Speed",
-    bg: "#1C1917",
+    bg: "#2C2622",
     accent: "#D97706",
     text: "#FEF3C7",
     image: "/bikes/nox.jpg",
@@ -142,7 +142,7 @@ const RAW = [
     modelRotationY: 0,
     modelOffsetY: -0.65,
     colors: [
-      { name: "Midnight", hex: "#1C1917" },
+      { name: "Midnight", hex: "#121110" },
       { name: "Brass", hex: "#D97706" },
       { name: "Oxblood", hex: "#7F1D1D" },
     ],
