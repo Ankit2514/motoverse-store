@@ -522,13 +522,14 @@ export default function AdminPage() {
   return (
     <div className="admin-root">
       <header className="admin-top">
-        <div>
+        <div className="admin-top-copy">
           <Link to="/" className="admin-back">
             <ArrowLeft size={16} />
             Storefront
           </Link>
+          <p className="admin-kicker">Motoverse control</p>
           <h1>Admin</h1>
-          <p>Manage the 360° transparent 3D feed — fleet, paint swipes, GLB kits, and stage size.</p>
+          <p>Fleet, paint, GLB kits, and 2D cutout turntables for the live storefront feed.</p>
         </div>
         <div className="admin-actions">
           {notice ? <span className="admin-notice">{notice}</span> : null}
@@ -720,23 +721,38 @@ export default function AdminPage() {
 
       {tab === "editor" && selected && (
         <section className="admin-panel editor">
-          <div className="admin-panel-head">
+          <div className="admin-panel-head editor-head">
             <div>
               <h2>{selected.name}</h2>
-              <p>Upload a 3D .glb per paint color for the transparent 360° feed.</p>
+              <p>
+                {selected.codename} · {selected.family} · edit identity, theme, and per-color 3D / 2D assets
+              </p>
             </div>
-            <select
-              className="admin-select"
-              value={selected.id}
-              onChange={(event) => setSelectedId(event.target.value)}
-              aria-label="Select bike to edit"
-            >
-              {draftBikes.map((bike) => (
-                <option key={bike.id} value={bike.id}>
-                  {bike.name}
-                </option>
-              ))}
-            </select>
+            <button type="button" className="admin-btn ghost" onClick={addBike}>
+              <Plus size={15} />
+              Add bike
+            </button>
+          </div>
+
+          <div className="bike-picker" role="listbox" aria-label="Select bike to edit">
+            {draftBikes.map((bike) => (
+              <button
+                key={bike.id}
+                type="button"
+                role="option"
+                aria-selected={bike.id === selected.id}
+                className={bike.id === selected.id ? "bike-picker-item is-active" : "bike-picker-item"}
+                onClick={() => setSelectedId(bike.id)}
+              >
+                <i style={{ background: bike.accent || "#FF5A1F" }} aria-hidden="true" />
+                <span>
+                  <strong>{bike.name}</strong>
+                  <small>
+                    {bike.codename} · {bike.category}
+                  </small>
+                </span>
+              </button>
+            ))}
           </div>
 
           <div className="admin-editor-grid">
