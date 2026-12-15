@@ -257,7 +257,9 @@ export default function AdminPage() {
   useEffect(() => {
     setDraftStore(store)
     setDraftBikes(bikes)
-    setSelectedId((current) => current || bikes[0]?.id || null)
+    setSelectedId((current) =>
+      bikes.some((bike) => bike.id === current) ? current : bikes[0]?.id || null,
+    )
   }, [store, bikes])
 
   const selected = useMemo(
@@ -282,10 +284,36 @@ export default function AdminPage() {
     window.setTimeout(() => setNotice(""), 2200)
   }
 
+  // Draft edits stay raw while typing — normalize only on save.
   const updateSelected = (patch) => {
     if (!selected) return
     setDraftBikes((list) =>
-      list.map((bike) => (bike.id === selected.id ? normalizeBike({ ...bike, ...patch }) : bike)),
+      list.map((bike) => {
+        if (bike.id !== selected.id) return bike
+        const next = { ...bike, ...patch }
+        if ("price" in patch) {
+          const raw = patch.price
+          if (raw === "" || raw == null) {
+            next.price = ""
+            next.priceNumeric = 0
+          } else {
+            const num = Number(raw)
+            next.price = Number.isFinite(num) ? num : bike.price
+            next.priceNumeric = Number.isFinite(num) ? num : bike.priceNumeric
+          }
+        }
+        if ("bg" in patch || "accent" in patch || "text" in patch) {
+          next.theme = { bg: next.bg, accent: next.accent, text: next.text }
+        }
+        if ("power" in patch || "weight" in patch || "pace" in patch || "paceLabel" in patch) {
+          next.specs = [
+            { label: "Power", value: next.power },
+            { label: "Kerb Weight", value: next.weight },
+            { label: next.paceLabel || "Top Speed", value: next.pace },
+          ]
+        }
+        return next
+      }),
     )
   }
 
@@ -296,6 +324,9 @@ export default function AdminPage() {
     )
     updateSelected({ colors })
   }
+
+  const hexOrFallback = (value, fallback = "#000000") =>
+    /^#[0-9A-Fa-f]{6}$/.test(String(value || "")) ? value : fallback
 
   const uploadBikeModel = async (file) => {
     if (!selected) return
@@ -333,7 +364,6 @@ export default function AdminPage() {
       procedural: false,
     })
     await deleteModelAsset(id)
-    flash("Default uploaded model removed.")
   }
 
   const uploadColorModel = async (index, file) => {
@@ -371,7 +401,6 @@ export default function AdminPage() {
     const id = color.modelAssetId
     updateColor(index, { modelAssetId: null, modelFileName: null, modelFileSize: 0 })
     if (id) await deleteModelAsset(id)
-    flash(`Removed 3D model for ${color.name}.`)
   }
 
   const uploadColorPhotos = async (index, files) => {
@@ -399,7 +428,6 @@ export default function AdminPage() {
     const photos = color.photos.filter((_, index) => index !== photoIndex)
     updateColor(colorIndex, { photos })
     if (removed.id) await deleteModelAsset(removed.id)
-    flash(`Removed frame from ${color.name}.`)
   }
 
   const clearColorPhotos = async (index) => {
@@ -409,7 +437,6 @@ export default function AdminPage() {
     const ids = (color.photos || []).map((photo) => photo.id)
     updateColor(index, { photos: [] })
     await deleteModelAssets(ids)
-    flash(`Cleared 2D photos for ${color.name}.`)
   }
 
   const moveColorPhoto = (colorIndex, photoIndex, dir) => {
@@ -466,7 +493,6 @@ export default function AdminPage() {
       flash("Keep at least one bike in the fleet.")
       return
     }
-    if (!window.confirm("Remove this motorcycle from the catalogue?")) return
     setDraftBikes((list) => {
       const next = list.filter((bike) => bike.id !== id)
       setSelectedId((current) => (current === id ? next[0]?.id || null : current))
@@ -779,13 +805,13 @@ export default function AdminPage() {
                     type="number"
                     min="0"
                     step="1000"
-                    value={selected.priceNumeric}
-                    onChange={(event) => updateSelected({ price: Number(event.target.value) })}
+                    value={selected.price === "" ? "" : selected.priceNumeric ?? selected.price ?? ""}
+                    onChange={(event) => updateSelected({ price: event.target.value })}
                   />
                 </label>
                 <label>
                   Formatted
-                  <input value={formatINR(selected.priceNumeric)} readOnly />
+                  <input value={formatINR(selected.priceNumeric ?? selected.price)} readOnly />
                 </label>
                 <label>
                   Power
@@ -814,21 +840,29 @@ export default function AdminPage() {
               <div className="admin-grid three">
                 <label>
                   Background
-                  <input type="color" value={selected.bg} onChange={(event) => updateSelected({ bg: event.target.value })} />
+                  <input
+                    type="color"
+                    value={hexOrFallback(selected.bg, "#161512")}
+                    onChange={(event) => updateSelected({ bg: event.target.value })}
+                  />
                   <input value={selected.bg} onChange={(event) => updateSelected({ bg: event.target.value })} />
                 </label>
                 <label>
                   Accent
                   <input
                     type="color"
-                    value={selected.accent}
+                    value={hexOrFallback(selected.accent, "#FF5A1F")}
                     onChange={(event) => updateSelected({ accent: event.target.value })}
                   />
                   <input value={selected.accent} onChange={(event) => updateSelected({ accent: event.target.value })} />
                 </label>
                 <label>
                   Text
-                  <input type="color" value={selected.text} onChange={(event) => updateSelected({ text: event.target.value })} />
+                  <input
+                    type="color"
+                    value={hexOrFallback(selected.text, "#F5F2EB")}
+                    onChange={(event) => updateSelected({ text: event.target.value })}
+                  />
                   <input value={selected.text} onChange={(event) => updateSelected({ text: event.target.value })} />
                 </label>
               </div>
@@ -900,8 +934,12 @@ export default function AdminPage() {
                       min="0.5"
                       max="2.5"
                       step="0.05"
-                      value={selected.modelScale}
-                      onChange={(event) => updateSelected({ modelScale: Number(event.target.value) })}
+                      value={selected.modelScale === "" ? "" : selected.modelScale}
+                      onChange={(event) =>
+                        updateSelected({
+                          modelScale: event.target.value === "" ? "" : Number(event.target.value),
+                        })
+                      }
                     />
                   </label>
                   <label>
@@ -911,8 +949,12 @@ export default function AdminPage() {
                       min="0"
                       max="2"
                       step="0.05"
-                      value={selected.spinSpeed}
-                      onChange={(event) => updateSelected({ spinSpeed: Number(event.target.value) })}
+                      value={selected.spinSpeed === "" ? "" : selected.spinSpeed}
+                      onChange={(event) =>
+                        updateSelected({
+                          spinSpeed: event.target.value === "" ? "" : Number(event.target.value),
+                        })
+                      }
                     />
                   </label>
                   <label>
@@ -920,8 +962,12 @@ export default function AdminPage() {
                     <input
                       type="number"
                       step="0.05"
-                      value={selected.modelOffsetY}
-                      onChange={(event) => updateSelected({ modelOffsetY: Number(event.target.value) })}
+                      value={selected.modelOffsetY === "" ? "" : selected.modelOffsetY}
+                      onChange={(event) =>
+                        updateSelected({
+                          modelOffsetY: event.target.value === "" ? "" : Number(event.target.value),
+                        })
+                      }
                     />
                   </label>
                 </div>
@@ -933,7 +979,7 @@ export default function AdminPage() {
                     <header className="color-upload-head">
                       <input
                         type="color"
-                        value={color.hex}
+                        value={hexOrFallback(color.hex, selected.accent)}
                         onChange={(event) => updateColor(index, { hex: event.target.value })}
                         aria-label={`${color.name} swatch`}
                       />
