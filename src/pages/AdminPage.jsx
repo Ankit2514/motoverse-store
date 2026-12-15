@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { logoutAdmin } from "../lib/adminAuth.js"
 import {
+  BRANDS,
   CATEGORIES,
   DEFAULT_MODELS,
   MODEL_KITS,
@@ -638,6 +639,7 @@ export default function AdminPage() {
                 <tr>
                   <th>Order</th>
                   <th>Bike</th>
+                  <th>Brand</th>
                   <th>Category</th>
                   <th>Price</th>
                   <th>Theme</th>
@@ -677,6 +679,7 @@ export default function AdminPage() {
                           </span>
                         </button>
                       </td>
+                      <td>{bike.brandName || "—"}</td>
                       <td>{bike.category}</td>
                       <td>{formatINR(bike.priceNumeric)}</td>
                       <td>
@@ -773,6 +776,20 @@ export default function AdminPage() {
                 <label>
                   Family / eyebrow
                   <input value={selected.family} onChange={(event) => updateSelected({ family: event.target.value })} />
+                </label>
+                <label>
+                  Brand (India)
+                  <select
+                    value={selected.brandId || ""}
+                    onChange={(event) => updateSelected({ brandId: event.target.value || null })}
+                  >
+                    <option value="">Unassigned</option>
+                    {BRANDS.map((brand) => (
+                      <option key={brand.id} value={brand.id}>
+                        {brand.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label>
                   Category

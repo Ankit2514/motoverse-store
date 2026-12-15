@@ -1,7 +1,7 @@
 import { DEFAULT_BIKES, DEFAULT_STORE, normalizeBike } from "../data/bikesData.js"
 import { clearAllModelAssets } from "./modelAssets.js"
 
-const STORAGE_KEY = "motoverse.catalogue.v3"
+const STORAGE_KEY = "motoverse.catalogue.v4"
 const EVENT = "motoverse:catalogue"
 
 function cloneState(state) {

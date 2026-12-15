@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react"
+import { Link } from "react-router-dom"
 import gsap from "gsap"
 import {
   Check,
@@ -63,6 +64,9 @@ export default function StoreHUD({
             </p>
           </div>
           <div className="top-actions">
+            <Link to="/brands" className="nav-text-link" data-ui>
+              Brands
+            </Link>
             <button type="button" className="cart-btn" onClick={onOpenCart} aria-label="Open garage">
               <ShoppingBag size={18} />
               {cartCount > 0 && <span className="badge">{cartCount}</span>}
@@ -128,7 +132,10 @@ export default function StoreHUD({
 
       <div className="hud-bottom">
         <div ref={infoRef} className="hud-info" data-ui>
-          <p className="eyebrow">{bike.family}</p>
+          <p className="eyebrow">
+            {bike.brandName ? `${bike.brandName} · ` : ""}
+            {bike.family}
+          </p>
           <h1 className="bike-name">{bike.name}</h1>
           <p className="tagline">{bike.tagline}</p>
           <div className="specs">

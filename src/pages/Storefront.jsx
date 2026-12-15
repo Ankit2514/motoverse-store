@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import gsap from "gsap"
 import { Observer } from "gsap/Observer"
 import { FILTERS } from "../data/bikesData.js"
@@ -74,6 +75,7 @@ function ThemeLayer() {
 
 export default function Storefront() {
   const mobile = useMobile()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { store, bikes } = useCatalogue()
   const [filter, setFilter] = useState("ALL")
   const [index, setIndex] = useState(0)
@@ -114,6 +116,17 @@ export default function Storefront() {
   useEffect(() => {
     if (safeIndex !== index) setIndex(safeIndex)
   }, [safeIndex, index])
+
+  useEffect(() => {
+    const bikeId = searchParams.get("bike")
+    if (!bikeId || !bikes.length) return
+    const found = bikes.findIndex((item) => item.id === bikeId)
+    if (found < 0) return
+    setFilter("ALL")
+    setPaintIndex(0)
+    setIndex(found)
+    setSearchParams({}, { replace: true })
+  }, [bikes, searchParams, setSearchParams])
 
   useEffect(() => {
     if (!bike?.colors?.length) return

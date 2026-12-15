@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react"
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"
 import AdminGate from "./components/AdminGate.jsx"
+import BrandsPage from "./pages/BrandsPage.jsx"
 import Storefront from "./pages/Storefront.jsx"
 
 const AdminPage = lazy(() => import("./pages/AdminPage.jsx"))
@@ -10,6 +11,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Storefront />} />
+        <Route path="/brands" element={<BrandsPage />} />
         <Route
           path="/admin"
           element={
